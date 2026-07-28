@@ -16,11 +16,14 @@ local Textures = {
 	Bar = "Interface\\AddOns\\"..AddOn.."\\Textures\\Bar.tga",
 }
 local Table = {
-	["posX"] = 0;
-	["posY"] = -235;
 	["Width"] = 100;
 	["Height"] = 15;
 }
+local Default = { -- per-mille of screen size, converted to pixels in AutoShotBar_Create
+	["posX"] = 0;
+	["posY"] = -235;
+}
+local Unlocked = false;
 
 
 local AimedCastBar = true; -- true / false
@@ -39,17 +42,21 @@ local berserkValue = false
 
 
 local function AutoShotBar_Create()
-	Table["posX"] = Table["posX"] *GetScreenWidth() /1000;
-	Table["posY"] = Table["posY"] *GetScreenHeight() /1000;
 	Table["Width"] = Table["Width"] *GetScreenWidth() /1000;
 	Table["Height"] = Table["Height"] *GetScreenHeight() /1000;
+	Default["posX"] = Default["posX"] *GetScreenWidth() /1000;
+	Default["posY"] = Default["posY"] *GetScreenHeight() /1000;
+
+	if ( type(rais_AutoShotDB) ~= "table" ) then rais_AutoShotDB = {} end
+	if ( type(rais_AutoShotDB.posX) ~= "number" ) then rais_AutoShotDB.posX = Default["posX"] end
+	if ( type(rais_AutoShotDB.posY) ~= "number" ) then rais_AutoShotDB.posY = Default["posY"] end
 
 	_G[AddOn.."_Frame_Timer"] = CreateFrame("Frame",nil,UIParent);
 	local Frame = _G[AddOn.."_Frame_Timer"];
 	Frame:SetFrameStrata("HIGH");
 	Frame:SetWidth(Table["Width"]);
 	Frame:SetHeight(Table["Height"]);
-	Frame:SetPoint("CENTER",UIParent,"CENTER",Table["posX"],Table["posY"]);
+	Frame:SetPoint("CENTER",UIParent,"CENTER",rais_AutoShotDB.posX,rais_AutoShotDB.posY);
 	Frame:SetAlpha(0);
 
 	_G[AddOn.."_Texture_Timer"] = Frame:CreateTexture(nil,"OVERLAY");
@@ -73,6 +80,83 @@ local function AutoShotBar_Create()
 	Border:SetWidth(Table["Width"] +6);
 	Border:SetHeight(Table["Height"] +6);
 	Border:SetTexture(1,1,1);
+end
+
+local function Print(msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cff00ccff"..AddOn.."|cffffffff "..msg);
+end
+
+local function AutoShotBar_Position()
+	local Frame = _G[AddOn.."_Frame_Timer"];
+	Frame:ClearAllPoints();
+	Frame:SetPoint("CENTER",UIParent,"CENTER",rais_AutoShotDB.posX,rais_AutoShotDB.posY);
+end
+
+-- SetAlpha(0) helyett: unlock alatt a bar mindig látszódjon
+local function AutoShotBar_Hide()
+	if ( Unlocked == false ) then
+		_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+	else
+		_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"]);
+	end
+end
+
+local function AutoShotBar_Unlock()
+	Unlocked = true;
+	_G[AddOn.."_Frame_Timer"]:SetAlpha(1);
+	_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"]);
+	_G[AddOn.."_Texture_Timer"]:SetVertexColor(1,1,1);
+	Print("unlocked - bar stays visible, use /ras x and /ras y, then /ras lock");
+end
+
+local function AutoShotBar_Lock()
+	Unlocked = false;
+	_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+	Print("locked - position: x = "..rais_AutoShotDB.posX..", y = "..rais_AutoShotDB.posY);
+end
+
+SLASH_RAISAUTOSHOT1 = "/ras";
+SLASH_RAISAUTOSHOT2 = "/rautoshot";
+SlashCmdList["RAISAUTOSHOT"] = function(msg)
+	local _,_,cmd,arg = string.find(msg or "","^%s*(%S*)%s*(.-)%s*$");
+	cmd = string.lower(cmd or "");
+	if ( not _G[AddOn.."_Frame_Timer"] ) then
+		Print("bar not loaded yet");
+		return;
+	end
+	if ( cmd == "pos" ) then
+		Print("position: x = "..rais_AutoShotDB.posX..", y = "..rais_AutoShotDB.posY);
+	elseif ( cmd == "x" or cmd == "y" ) then
+		local value = tonumber(arg);
+		if ( value ) then
+			if ( cmd == "x" ) then
+				rais_AutoShotDB.posX = value;
+			else
+				rais_AutoShotDB.posY = value;
+			end
+			AutoShotBar_Position();
+			Print("position: x = "..rais_AutoShotDB.posX..", y = "..rais_AutoShotDB.posY);
+		else
+			Print("usage: /ras "..cmd.." <number>   (pixels from screen center, negative = "..(cmd == "x" and "left" or "down")..")");
+		end
+	elseif ( cmd == "unlock" ) then
+		AutoShotBar_Unlock();
+	elseif ( cmd == "lock" ) then
+		AutoShotBar_Lock();
+	elseif ( cmd == "reset" ) then
+		rais_AutoShotDB.posX = Default["posX"];
+		rais_AutoShotDB.posY = Default["posY"];
+		AutoShotBar_Position();
+		Print("position reset: x = "..rais_AutoShotDB.posX..", y = "..rais_AutoShotDB.posY);
+	else
+		Print("commands:");
+		Print("   /ras pos - show current position");
+		Print("   /ras x <n> - set x offset from screen center");
+		Print("   /ras y <n> - set y offset from screen center (negative = down)");
+		Print("   /ras unlock - show bar permanently");
+		Print("   /ras lock - lock bar in place");
+		Print("   /ras reset - restore default position");
+	end
 end
 
 
@@ -106,7 +190,7 @@ local function Cast_Update()
 	end
 end
 local function Cast_Interrupted()
-	_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+	AutoShotBar_Hide();
 	swingStart = false;
 	Cast_Start()
 end
@@ -117,7 +201,7 @@ local function Shot_Start()
 end
 local function Shot_End()
 	if ( swingStart == false ) then
-		_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+		AutoShotBar_Hide();
 	end
 	castStart = false
 	shooting = false
@@ -151,7 +235,7 @@ local function Aimed_Start()
 	aimedStart = GetTime()
 
 	if ( swingStart == false ) then
-		_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+		AutoShotBar_Hide();
 	end
 	castStart = false
 
@@ -340,7 +424,7 @@ Frame:SetScript("OnUpdate",function()
 				Cast_Start()
 			else
 				_G[AddOn.."_Texture_Timer"]:SetWidth(0);
-				_G[AddOn.."_Frame_Timer"]:SetAlpha(0);
+				AutoShotBar_Hide();
 			end
 			swingStart = false;
 		end
