@@ -371,6 +371,7 @@ local function Ready_Check()
 end
 
 local function ReadyBar_Update()
+	if ( not _G[AddOn.."_Frame_Timer"] ) then return end
 	if ( Unlocked ) then return end -- unlock nézetet ne írja felül
 	if ( Ready_Check() ) then
 		_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"]);
@@ -394,6 +395,7 @@ Frame:RegisterEvent("START_AUTOREPEAT_SPELL")
 Frame:RegisterEvent("STOP_AUTOREPEAT_SPELL")
 Frame:RegisterEvent("ITEM_LOCK_CHANGED")
 Frame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+Frame:RegisterEvent("SPELLCAST_INTERRUPTED")
 Frame:SetScript("OnEvent",function()
 	if ( event == "PLAYER_LOGIN" ) then
 		AutoShotBar_Create();
@@ -418,6 +420,9 @@ Frame:SetScript("OnEvent",function()
 		if ( sSCD == 1.5 ) then
 			sSTold = sST
 		end
+	end
+	if ( event == "SPELLCAST_INTERRUPTED" ) then
+		aimedStart = false
 	end
 	if ( event == "CURRENT_SPELL_CAST_CHANGED" ) then
 		if ( swingStart == false and aimedStart == false ) then
@@ -487,7 +492,9 @@ Frame:SetScript("OnUpdate",function()
 				Cast_Update();
 			else
 				Cast_Interrupted();
-				ReadyBar_Update();
+				if ( aimedStart == false ) then
+					ReadyBar_Update();
+				end
 			end
 		end
 	end
@@ -503,6 +510,10 @@ Frame:SetScript("OnUpdate",function()
 			end
 			swingStart = false;
 		end
+	end
+	-- beragadt aimedStart ellen: max aimed cast 3s, 5s után lejártnak számít
+	if ( aimedStart ~= false and GetTime() - aimedStart > 5 ) then
+		aimedStart = false
 	end
 	-- ready fallback: ha semmi nincs időzítve, zöld/sárga ready bar vagy hide
 	if ( swingStart == false and aimedStart == false ) then
