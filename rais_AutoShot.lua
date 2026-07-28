@@ -52,6 +52,7 @@ local function AutoShotBar_Create()
 	if ( type(rais_AutoShotDB.posX) ~= "number" ) then rais_AutoShotDB.posX = Default["posX"] end
 	if ( type(rais_AutoShotDB.posY) ~= "number" ) then rais_AutoShotDB.posY = Default["posY"] end
 	if ( type(rais_AutoShotDB.border) ~= "boolean" ) then rais_AutoShotDB.border = true end
+	if ( type(rais_AutoShotDB.ready) ~= "boolean" ) then rais_AutoShotDB.ready = false end
 
 	_G[AddOn.."_Frame_Timer"] = CreateFrame("Frame",nil,UIParent);
 	local Frame = _G[AddOn.."_Frame_Timer"];
@@ -163,6 +164,14 @@ SlashCmdList["RAISAUTOSHOT"] = function(msg)
 			BorderWhite:Show();
 			Print("white border shown");
 		end
+	elseif ( cmd == "ready" ) then
+		if ( rais_AutoShotDB.ready ) then
+			rais_AutoShotDB.ready = false;
+			Print("ready bar disabled");
+		else
+			rais_AutoShotDB.ready = true;
+			Print("ready bar enabled - green = in Auto Shot range, yellow = out of range");
+		end
 	else
 		Print("commands:");
 		Print("   /ras pos - show current position");
@@ -172,6 +181,7 @@ SlashCmdList["RAISAUTOSHOT"] = function(msg)
 		Print("   /ras lock - lock bar in place");
 		Print("   /ras reset - restore default position");
 		Print("   /ras border - toggle the white outer border");
+		Print("   /ras ready - toggle the green/yellow ready bar");
 	end
 end
 
@@ -373,7 +383,7 @@ end
 local function ReadyBar_Update()
 	if ( not _G[AddOn.."_Frame_Timer"] ) then return end
 	if ( Unlocked ) then return end -- unlock nézetet ne írja felül
-	if ( Ready_Check() ) then
+	if ( rais_AutoShotDB.ready and Ready_Check() ) then
 		_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"]);
 		if ( AutoShot_InRange() ) then
 			_G[AddOn.."_Texture_Timer"]:SetVertexColor(0,1,0); -- zöld: lőtávon belül
