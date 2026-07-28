@@ -331,6 +331,34 @@ function CastSpellByName(spellName)
 end
 
 
+-- Auto Shot action slot a range checkhez (IsActionInRange)
+local AutoShotSlot
+local function AutoShotSlot_Get()
+	AutoShotSlot = nil;
+	for slot=1,120 do
+		if ( HasAction(slot) ) then
+			AimedTooltip:ClearLines();
+			AimedTooltip:SetAction(slot);
+			if ( AimedTooltipTextLeft1:GetText() == "Auto Shot" ) then
+				AutoShotSlot = slot;
+				return;
+			end
+		end
+	end
+end
+
+local function AutoShot_InRange()
+	if ( CheckInteractDistance("target",3) ) then
+		return false; -- dead zone: ~9.9 yardon belül túl közel
+	end
+	if ( AutoShotSlot ) then
+		if ( IsActionInRange(AutoShotSlot) == 1 ) then
+			return true;
+		end
+		return false;
+	end
+	return true; -- fallback: Auto Shot nincs action baron -> mindig zöld
+end
 
 local Frame = CreateFrame("Frame");
 Frame:RegisterAllEvents()
@@ -340,10 +368,15 @@ Frame:RegisterEvent("CURRENT_SPELL_CAST_CHANGED")
 Frame:RegisterEvent("START_AUTOREPEAT_SPELL")
 Frame:RegisterEvent("STOP_AUTOREPEAT_SPELL")
 Frame:RegisterEvent("ITEM_LOCK_CHANGED")
+Frame:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 Frame:SetScript("OnEvent",function()
 	if ( event == "PLAYER_LOGIN" ) then
 		AutoShotBar_Create();
+		AutoShotSlot_Get();
 		DEFAULT_CHAT_FRAME:AddMessage("|cff00ccff"..AddOn.."|cffffffff Loaded");
+	end
+	if ( event == "ACTIONBAR_SLOT_CHANGED" ) then
+		AutoShotSlot_Get();
 	end
 	if ( event == "START_AUTOREPEAT_SPELL" ) then
 		Shot_Start();
