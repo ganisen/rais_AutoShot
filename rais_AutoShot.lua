@@ -24,6 +24,7 @@ local Default = { -- per-mille of screen size, converted to pixels in AutoShotBa
 	["posY"] = -235;
 }
 local Unlocked = false;
+local BorderWhite -- fehér külső border texture, /ras border kapcsolja
 
 
 local AimedCastBar = true; -- true / false
@@ -50,6 +51,7 @@ local function AutoShotBar_Create()
 	if ( type(rais_AutoShotDB) ~= "table" ) then rais_AutoShotDB = {} end
 	if ( type(rais_AutoShotDB.posX) ~= "number" ) then rais_AutoShotDB.posX = Default["posX"] end
 	if ( type(rais_AutoShotDB.posY) ~= "number" ) then rais_AutoShotDB.posY = Default["posY"] end
+	if ( type(rais_AutoShotDB.border) ~= "boolean" ) then rais_AutoShotDB.border = true end
 
 	_G[AddOn.."_Frame_Timer"] = CreateFrame("Frame",nil,UIParent);
 	local Frame = _G[AddOn.."_Frame_Timer"];
@@ -75,11 +77,14 @@ local function AutoShotBar_Create()
 	Border:SetHeight(Table["Height"] +3);
 	Border:SetTexture(0,0,0);
 	
-	local Border = Frame:CreateTexture(nil,"BACKGROUND");
-	Border:SetPoint("CENTER",Frame,"CENTER");
-	Border:SetWidth(Table["Width"] +6);
-	Border:SetHeight(Table["Height"] +6);
-	Border:SetTexture(1,1,1);
+	BorderWhite = Frame:CreateTexture(nil,"BACKGROUND");
+	BorderWhite:SetPoint("CENTER",Frame,"CENTER");
+	BorderWhite:SetWidth(Table["Width"] +6);
+	BorderWhite:SetHeight(Table["Height"] +6);
+	BorderWhite:SetTexture(1,1,1);
+	if ( rais_AutoShotDB.border == false ) then
+		BorderWhite:Hide();
+	end
 end
 
 local function Print(msg)
@@ -148,6 +153,16 @@ SlashCmdList["RAISAUTOSHOT"] = function(msg)
 		rais_AutoShotDB.posY = Default["posY"];
 		AutoShotBar_Position();
 		Print("position reset: x = "..rais_AutoShotDB.posX..", y = "..rais_AutoShotDB.posY);
+	elseif ( cmd == "border" ) then
+		if ( rais_AutoShotDB.border ) then
+			rais_AutoShotDB.border = false;
+			BorderWhite:Hide();
+			Print("white border hidden");
+		else
+			rais_AutoShotDB.border = true;
+			BorderWhite:Show();
+			Print("white border shown");
+		end
 	else
 		Print("commands:");
 		Print("   /ras pos - show current position");
@@ -156,6 +171,7 @@ SlashCmdList["RAISAUTOSHOT"] = function(msg)
 		Print("   /ras unlock - show bar permanently");
 		Print("   /ras lock - lock bar in place");
 		Print("   /ras reset - restore default position");
+		Print("   /ras border - toggle the white outer border");
 	end
 end
 
