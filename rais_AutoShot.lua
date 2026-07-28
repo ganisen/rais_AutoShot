@@ -202,6 +202,7 @@ local function Cast_Update()
 	if ( relative > castTime ) then
 		castStart = false;
 	elseif ( swingStart == false ) then
+		_G[AddOn.."_Texture_Timer"]:SetVertexColor(1,0,0);
 		_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"] * relative/castTime);
 	end
 end
@@ -225,6 +226,7 @@ end
 
 local function Swing_Start()
 	swingTime = UnitRangedDamage("player") - castTime;
+	_G[AddOn.."_Frame_Timer"]:SetAlpha(1);
 	_G[AddOn.."_Texture_Timer"]:SetVertexColor(1,1,1);
 	castStart = false
 	swingStart = GetTime();
@@ -360,6 +362,29 @@ local function AutoShot_InRange()
 	return true; -- fallback: Auto Shot nincs action baron -> mindig zöld
 end
 
+-- ready state: harcban, élő támadható targettel, semmi nincs időzítve
+local function Ready_Check()
+	if ( UnitAffectingCombat("player") and UnitExists("target") and UnitCanAttack("player","target") and ( not UnitIsDeadOrGhost("target") ) ) then
+		return true;
+	end
+	return false;
+end
+
+local function ReadyBar_Update()
+	if ( Unlocked ) then return end -- unlock nézetet ne írja felül
+	if ( Ready_Check() ) then
+		_G[AddOn.."_Texture_Timer"]:SetWidth(Table["Width"]);
+		if ( AutoShot_InRange() ) then
+			_G[AddOn.."_Texture_Timer"]:SetVertexColor(0,1,0); -- zöld: lőtávon belül
+		else
+			_G[AddOn.."_Texture_Timer"]:SetVertexColor(1,1,0); -- sárga: túl messze vagy túl közel
+		end
+		_G[AddOn.."_Frame_Timer"]:SetAlpha(0.7);
+	else
+		AutoShotBar_Hide();
+	end
+end
+
 local Frame = CreateFrame("Frame");
 Frame:RegisterAllEvents()
 Frame:RegisterEvent("PLAYER_LOGIN")
@@ -462,6 +487,7 @@ Frame:SetScript("OnUpdate",function()
 				Cast_Update();
 			else
 				Cast_Interrupted();
+				ReadyBar_Update();
 			end
 		end
 	end
@@ -476,6 +502,12 @@ Frame:SetScript("OnUpdate",function()
 				AutoShotBar_Hide();
 			end
 			swingStart = false;
+		end
+	end
+	-- ready fallback: ha semmi nincs időzítve, zöld/sárga ready bar vagy hide
+	if ( swingStart == false and aimedStart == false ) then
+		if ( castStart == false or shooting == false ) then
+			ReadyBar_Update();
 		end
 	end
 end)
